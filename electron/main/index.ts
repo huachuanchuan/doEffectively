@@ -247,6 +247,7 @@ let snapCorner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' = 'top
 let snapTimer: NodeJS.Timeout | null = null
 let bottomTimer: NodeJS.Timeout | null = null
 let programmaticMoveTimer: NodeJS.Timeout | null = null
+let widgetGeometryTimer: NodeJS.Timeout | null = null
 let isProgrammaticMove = false
 
 const preload = path.join(__dirname, '../preload/index.mjs')
@@ -338,6 +339,25 @@ function syncGlassPanelBounds(target = win) {
 
   glassPanel.setBounds(physicalWidgetBounds(target))
   glassPanel.anchor(target)
+}
+
+function restoreWidgetGeometry(target = win) {
+  if (!target || target.isDestroyed()) return
+
+  target.webContents.setZoomFactor(1)
+  target.setContentSize(WIDGET_WIDTH, WIDGET_HEIGHT, false)
+  applyRoundedWindowShape(target)
+  snapWidgetToCorner(target)
+  destroyGlassPanel()
+  syncGlassPanelBounds(target)
+}
+
+function scheduleWidgetGeometryRestore() {
+  if (widgetGeometryTimer) clearTimeout(widgetGeometryTimer)
+  widgetGeometryTimer = setTimeout(() => {
+    widgetGeometryTimer = null
+    restoreWidgetGeometry()
+  }, 180)
 }
 
 function getCornerPosition(target: BrowserWindow, corner: typeof snapCorner) {
@@ -774,9 +794,9 @@ app.whenReady().then(() => {
   createTray()
   createWindow()
   startReminderLoop()
-  screen.on('display-metrics-changed', () => {
-    if (win && !win.isDestroyed()) snapWidgetToCorner(win)
-  })
+  screen.on('display-metrics-changed', () => scheduleWidgetGeometryRestore())
+  screen.on('display-added', () => scheduleWidgetGeometryRestore())
+  screen.on('display-removed', () => scheduleWidgetGeometryRestore())
 
   globalShortcut.register('CommandOrControl+Shift+T', () => {
     if (!win || win.isDestroyed()) return
@@ -803,6 +823,7 @@ app.on('will-quit', () => {
   if (snapTimer) clearTimeout(snapTimer)
   if (bottomTimer) clearTimeout(bottomTimer)
   if (programmaticMoveTimer) clearTimeout(programmaticMoveTimer)
+  if (widgetGeometryTimer) clearTimeout(widgetGeometryTimer)
   globalShortcut.unregisterAll()
   destroyGlassPanel()
   liquidGlass.shutdown()

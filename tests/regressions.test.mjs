@@ -32,6 +32,21 @@ test('the widget window has a fixed content size across displays', async () => {
   assert.match(main, /maxHeight:\s*WIDGET_HEIGHT/)
 })
 
+test('display changes restore widget geometry and rebuild the DPR-sensitive glass panel', async () => {
+  const main = await read('electron/main/index.ts')
+  const restoreGeometry = main.match(/function restoreWidgetGeometry\([^)]*\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
+  const scheduleRestore = main.match(/function scheduleWidgetGeometryRestore\([^)]*\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
+
+  assert.match(restoreGeometry, /setContentSize\(WIDGET_WIDTH,\s*WIDGET_HEIGHT,\s*false\)/)
+  assert.match(restoreGeometry, /webContents\.setZoomFactor\(1\)/)
+  assert.match(restoreGeometry, /destroyGlassPanel\(\)/)
+  assert.match(restoreGeometry, /syncGlassPanelBounds\(target\)/)
+  assert.match(scheduleRestore, /setTimeout\([\s\S]*restoreWidgetGeometry/)
+  assert.match(main, /screen\.on\('display-metrics-changed',[\s\S]*scheduleWidgetGeometryRestore\(\)/)
+  assert.match(main, /screen\.on\('display-added',[\s\S]*scheduleWidgetGeometryRestore\(\)/)
+  assert.match(main, /screen\.on\('display-removed',[\s\S]*scheduleWidgetGeometryRestore\(\)/)
+})
+
 test('the preload exposes only the scoped planner API', async () => {
   const preload = await read('electron/preload/index.ts')
 
