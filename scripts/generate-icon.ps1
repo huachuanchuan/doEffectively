@@ -1,69 +1,40 @@
 $ErrorActionPreference = 'Stop'
 
-Add-Type -AssemblyName System.Drawing
-
+Add-Type -AssemblyName PresentationCore, WindowsBase
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$sourcePath = Join-Path $projectRoot 'build\logo-liquid.png'
+$sourcePath = Join-Path $projectRoot 'public\favicon.svg'
 $iconPath = Join-Path $projectRoot 'build\icon.ico'
 $previewPath = Join-Path $projectRoot 'build\icon.png'
 $faviconPath = Join-Path $projectRoot 'public\favicon.ico'
-$sizes = @(16, 24, 32, 48, 64, 128, 256)
+$sizes = @(16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 
-if (-not (Test-Path -LiteralPath $sourcePath)) {
-  throw "Logo source not found: $sourcePath"
-}
-
-$source = [System.Drawing.Image]::FromFile($sourcePath)
+# Render the 32-unit SVG paths directly at each Windows scale, including 125% and 150%.
+[xml]$source = Get-Content -LiteralPath $sourcePath -Raw -Encoding UTF8
+$brushes = New-Object System.Windows.Media.BrushConverter
 $entries = @()
-
-try {
-  foreach ($size in $sizes) {
-    $bitmap = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    try {
-      $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-      try {
-        $graphics.Clear([System.Drawing.Color]::Transparent)
-        $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
-        $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
-        $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-        $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-        $margin = [Math]::Max(1.0, $size * 0.035)
-        $diameter = $size * 0.42
-        $edge = $size - $margin
-        $clip = New-Object System.Drawing.Drawing2D.GraphicsPath
-        try {
-          $clip.AddArc($margin, $margin, $diameter, $diameter, 180, 90)
-          $clip.AddArc($edge - $diameter, $margin, $diameter, $diameter, 270, 90)
-          $clip.AddArc($edge - $diameter, $edge - $diameter, $diameter, $diameter, 0, 90)
-          $clip.AddArc($margin, $edge - $diameter, $diameter, $diameter, 90, 90)
-          $clip.CloseFigure()
-          $graphics.SetClip($clip)
-          $graphics.DrawImage($source, 0, 0, $size, $size)
-        } finally {
-          $clip.Dispose()
-        }
-      } finally {
-        $graphics.Dispose()
-      }
-
-      $stream = New-Object System.IO.MemoryStream
-      try {
-        $bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
-        $entries += ,@($size, $stream.ToArray())
-      } finally {
-        $stream.Dispose()
-      }
-
-      if ($size -eq 256) {
-        $bitmap.Save($previewPath, [System.Drawing.Imaging.ImageFormat]::Png)
-      }
-    } finally {
-      $bitmap.Dispose()
-    }
+foreach ($size in $sizes + 1024) {
+  $visual = New-Object System.Windows.Media.DrawingVisual
+  $drawing = $visual.RenderOpen()
+  $drawing.PushTransform([System.Windows.Media.ScaleTransform]::new($size / 32, $size / 32))
+  foreach ($part in $source.svg.path) {
+    $drawing.DrawGeometry($brushes.ConvertFromString($part.fill), $null, [System.Windows.Media.Geometry]::Parse($part.d))
   }
-} finally {
-  $source.Dispose()
+  $drawing.Pop()
+  $drawing.Close()
+  $bitmap = [System.Windows.Media.Imaging.RenderTargetBitmap]::new($size, $size, 96, 96, [System.Windows.Media.PixelFormats]::Pbgra32)
+  $bitmap.Render($visual)
+  $png = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
+  $png.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
+  $stream = New-Object System.IO.MemoryStream
+  try {
+    $png.Save($stream)
+    $bytes = $stream.ToArray()
+    if ($size -le 256) { $entries += ,@($size, $bytes) }
+    if ($size -eq 256) { [System.IO.File]::WriteAllBytes($previewPath, $bytes) }
+    if ($size -eq 1024) { [System.IO.File]::WriteAllBytes((Join-Path $projectRoot 'build\logo-liquid.png'), $bytes) }
+  } finally {
+    $stream.Dispose()
+  }
 }
 
 $output = New-Object System.IO.MemoryStream
@@ -99,4 +70,4 @@ try {
   $output.Dispose()
 }
 
-Write-Output "Generated liquid-glass icons from $sourcePath"
+Write-Output "Generated Windows icons from $sourcePath"

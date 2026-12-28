@@ -3,6 +3,7 @@
 type Priority = 1 | 2 | 3 | 4
 
 interface ShortTask {
+  pinned?: boolean
   id: string
   title: string
   planId: string
@@ -37,6 +38,11 @@ interface LongTask {
 type FontFamilyPreference = 'system' | 'rounded' | 'serif' | 'mono'
 
 interface AppearancePreferences {
+  theme: 'light' | 'dark'
+  opacity: number
+  adaptToDisplay: boolean
+  followWallpaper: boolean
+  liveRefraction: boolean
   fontFamily: FontFamilyPreference
   fontSize: number
   accentColor: string
@@ -54,6 +60,9 @@ interface PlannerData {
 }
 
 interface PlannerApi {
+  onWallpaper?: (listener: (color: string | null) => void) => () => void
+  setMini: (mini: boolean) => void
+  notifyFocus: (rest: boolean) => void
   getData: () => Promise<PlannerData>
   saveShortPlans: (plans: ShortPlan[]) => Promise<ShortPlan[]>
   saveShortTasks: (tasks: ShortTask[]) => Promise<ShortTask[]>

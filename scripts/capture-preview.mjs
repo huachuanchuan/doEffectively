@@ -1,12 +1,10 @@
 import { app, BrowserWindow } from 'electron'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const output = path.join(root, 'build', 'ui-preview.png')
-const settingsOutput = path.join(root, 'build', 'settings-preview.png')
-const completedOutput = path.join(root, 'build', 'completed-preview.png')
+const scratch = path.join(root, '.tmp')
 
 function formatPlanDate(date) {
   const year = date.getFullYear().toString()
@@ -16,6 +14,7 @@ function formatPlanDate(date) {
 }
 
 app.whenReady().then(async () => {
+  await mkdir(scratch, { recursive: true })
   const now = new Date()
   const planDate = formatPlanDate(now)
   const createdAt = now.toISOString()
@@ -46,14 +45,15 @@ app.whenReady().then(async () => {
   }
 
   const win = new BrowserWindow({
-    width: 530,
-    height: 620,
+    width: 360,
+    height: 440,
     useContentSize: true,
     show: false,
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
     webPreferences: {
+      partition: 'planner-preview',
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -62,24 +62,19 @@ app.whenReady().then(async () => {
 
   await win.loadFile(path.join(root, 'dist', 'index.html'))
   await win.webContents.executeJavaScript(`localStorage.setItem('glass-planner-data', ${JSON.stringify(JSON.stringify(data))})`)
-  await win.reload()
-  await new Promise(resolve => setTimeout(resolve, 400))
-  const image = await win.webContents.capturePage()
-  await writeFile(output, image.toPNG())
-  await win.webContents.executeJavaScript("document.querySelector('.long-done-collapse')?.setAttribute('open', '')")
-  await new Promise(resolve => setTimeout(resolve, 180))
-  await win.webContents.executeJavaScript("const scroller = document.querySelector('.long-panel-scroll'); if (scroller) scroller.scrollTop = scroller.scrollHeight")
-  await new Promise(resolve => setTimeout(resolve, 120))
-  const completedImage = await win.webContents.capturePage()
-  await writeFile(completedOutput, completedImage.toPNG())
-  await win.webContents.executeJavaScript("location.hash = '#settings'")
-  await new Promise(resolve => {
-    win.webContents.once('did-finish-load', resolve)
-    win.reload()
-  })
-  await new Promise(resolve => setTimeout(resolve, 400))
-  const settingsImage = await win.webContents.capturePage()
-  await writeFile(settingsOutput, settingsImage.toPNG())
+  await win.loadFile(path.join(root, 'dist', 'index.html'))
+
+  async function capture(name) {
+    await new Promise(resolve => setTimeout(resolve, 250))
+    const image = await win.webContents.capturePage()
+    await writeFile(path.join(scratch, name + '-preview.png'), image.toPNG())
+  }
+
+  await capture('ui')
+  await win.webContents.executeJavaScript("document.querySelector('nav button:last-child').click()")
+  await capture('completed')
+  await win.webContents.executeJavaScript("document.querySelector('[aria-label=设置]').click()")
+  await capture('settings')
   win.destroy()
   app.quit()
 })

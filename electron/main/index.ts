@@ -13,9 +13,14 @@ import {
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import os from 'node:os'
-import { existsSync } from 'node:fs'
+import { existsSync, watchFile, unwatchFile } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import Store from 'electron-store'
+import { DEFAULT_PREFERENCES, sanitizePreferences } from '../../src/preferences'
+import { DEFAULT_SIZE, fitWidget, topRight } from './geometry'
+import { wallpaperColor } from './wallpaper'
 import * as liquidGlass from '@hicccc77/electron-liquid-glass'
 import type { GlassPanel } from '@hicccc77/electron-liquid-glass'
 
@@ -40,79 +45,18 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0)
 }
 
-type Priority = 1 | 2 | 3 | 4
-
-interface ShortTask {
-  id: string
-  title: string
-  planId: string
-  planDate: string
-  longTaskId?: string | null
-  priority: Priority
-  dueAt: string
-  completed: boolean
-  createdAt: string
-}
-
-interface ShortPlan {
-  id: string
-  name: string
-  planDate: string
-  createdAt: string
-}
-
-interface LongTask {
-  id: string
-  name: string
-  start: string
-  end: string
-  progress: number
-  progressMode?: 'linked' | 'manual' | 'time'
-  dependencies?: string[]
-  color?: string
-  completed?: boolean
-  delayedAt?: string | null
-}
-
-type FontFamilyPreference = 'system' | 'rounded' | 'serif' | 'mono'
-
-interface AppearancePreferences {
-  fontFamily: FontFamilyPreference
-  fontSize: number
-  accentColor: string
-  textColor: string
-  glassTint: string
-  motto: string
-}
-
-interface PlannerData {
-  shortPlans: ShortPlan[]
-  shortTasks: ShortTask[]
-  longTasks: LongTask[]
-  notifiedTaskIds: string[]
-  preferences: AppearancePreferences
-}
-
 type PlannerStoreShape = {
   get<K extends keyof PlannerData>(key: K): PlannerData[K]
   set<K extends keyof PlannerData>(key: K, value: PlannerData[K]): void
   readonly store: PlannerData
 }
 
-const WIDGET_WIDTH = 530
-const WIDGET_HEIGHT = 620
-const WIDGET_RADIUS = 32
+const WIDGET_RADIUS = 20
+let normalSize = DEFAULT_SIZE
+let mini = false
 const MAX_SHORT_PLANS = 500
 const MAX_SHORT_TASKS = 5000
 const MAX_LONG_TASKS = 1000
-const DEFAULT_PREFERENCES: AppearancePreferences = {
-  fontFamily: 'system',
-  fontSize: 14,
-  accentColor: '#2f7cff',
-  textColor: '#17334d',
-  glassTint: '#ffffff',
-  motto: '把今天的行动，放进长期的节奏里',
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -136,31 +80,6 @@ function cleanInputDate(value: unknown) {
 
 function cleanPlanDate(value: unknown) {
   return typeof value === 'string' && /^\d{8}$/.test(value) ? value : ''
-}
-
-function cleanHexColor(value: unknown, fallback: string) {
-  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : fallback
-}
-
-function sanitizePreferences(value: unknown): AppearancePreferences {
-  if (!isRecord(value)) return { ...DEFAULT_PREFERENCES }
-  const fontFamily = ['system', 'rounded', 'serif', 'mono'].includes(String(value.fontFamily))
-    ? value.fontFamily as FontFamilyPreference
-    : DEFAULT_PREFERENCES.fontFamily
-  const rawFontSize = typeof value.fontSize === 'number' && Number.isFinite(value.fontSize)
-    ? value.fontSize
-    : DEFAULT_PREFERENCES.fontSize
-
-  const glassTint = cleanHexColor(value.glassTint, DEFAULT_PREFERENCES.glassTint)
-
-  return {
-    fontFamily,
-    fontSize: Math.max(12, Math.min(18, Math.round(rawFontSize))),
-    accentColor: cleanHexColor(value.accentColor, DEFAULT_PREFERENCES.accentColor),
-    textColor: cleanHexColor(value.textColor, DEFAULT_PREFERENCES.textColor),
-    glassTint: glassTint === '#bfeeff' ? DEFAULT_PREFERENCES.glassTint : glassTint,
-    motto: cleanText(value.motto, 120) || DEFAULT_PREFERENCES.motto,
-  }
 }
 
 function sanitizeShortPlans(value: unknown): ShortPlan[] {
@@ -189,6 +108,7 @@ function sanitizeShortTasks(value: unknown): ShortTask[] {
     return [{
       id,
       title,
+      pinned: item.pinned === true,
       planId,
       planDate,
       longTaskId,
@@ -242,12 +162,13 @@ let celebrateWin: BrowserWindow | null = null
 let reminderTimer: NodeJS.Timeout | null = null
 let glassPanel: GlassPanel | null = null
 let glassPanelDpr = 0
+let liveRefraction = sanitizePreferences(plannerStore.get('preferences')).liveRefraction
 let isQuitting = false
-let snapCorner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' = 'top-right'
 let snapTimer: NodeJS.Timeout | null = null
 let bottomTimer: NodeJS.Timeout | null = null
 let programmaticMoveTimer: NodeJS.Timeout | null = null
 let widgetGeometryTimer: NodeJS.Timeout | null = null
+let widgetDisplayId: number | null = null
 let isProgrammaticMove = false
 
 const preload = path.join(__dirname, '../preload/index.mjs')
@@ -279,7 +200,8 @@ function roundedWindowShape(width: number, height: number, radius: number) {
 function applyRoundedWindowShape(target: BrowserWindow) {
   if (process.platform !== 'win32' || target.isDestroyed()) return
   const { width, height } = target.getContentBounds()
-  target.setShape(roundedWindowShape(width, height, WIDGET_RADIUS))
+  const radius = Math.round(WIDGET_RADIUS * target.webContents.getZoomFactor())
+  target.setShape(roundedWindowShape(width, height, radius))
 }
 
 function physicalWidgetBounds(target: BrowserWindow) {
@@ -293,17 +215,17 @@ function destroyGlassPanel() {
 }
 
 function ensureGlassPanel(target: BrowserWindow) {
-  if (glassPanel || target.isDestroyed()) return
+  if (process.platform !== 'win32' || glassPanel || target.isDestroyed() || !target.isVisible()) return
 
   try {
-    if (process.platform === 'win32' && liquidGlass.isSupported()) {
+    if (liveRefraction && liquidGlass.isSupported()) {
       const bounds = physicalWidgetBounds(target)
       const dpr = screen.getDisplayMatching(target.getBounds()).scaleFactor
       target.setContentProtection(true)
       glassPanel = liquidGlass.createPanel({
         ...bounds,
         dpr,
-        cornerRadius: WIDGET_RADIUS * dpr,
+        cornerRadius: WIDGET_RADIUS * target.webContents.getZoomFactor() * dpr,
         blurSigma: 0.35 * dpr,
         displacementScale: 72 * dpr,
         aberrationIntensity: 0.35,
@@ -317,14 +239,12 @@ function ensureGlassPanel(target: BrowserWindow) {
     glassPanel = null
   }
 
-  if (!glassPanel && process.platform === 'win32') {
-    target.setContentProtection(false)
-    target.setBackgroundMaterial('acrylic')
-  }
+  // Keep the native backdrop transparent. Windows acrylic fills the four cutouts.
+  if (!glassPanel) target.setContentProtection(false)
 }
 
 function syncGlassPanelBounds(target = win) {
-  if (!target || target.isDestroyed()) return
+  if (!liveRefraction || !target || target.isDestroyed()) return
   if (!glassPanel) {
     ensureGlassPanel(target)
     return
@@ -344,12 +264,23 @@ function syncGlassPanelBounds(target = win) {
 function restoreWidgetGeometry(target = win) {
   if (!target || target.isDestroyed()) return
 
-  target.webContents.setZoomFactor(1)
-  target.setContentSize(WIDGET_WIDTH, WIDGET_HEIGHT, false)
+  const display = screen.getDisplayMatching(target.getBounds())
+  const { workArea } = display
+  if (widgetDisplayId !== display.id) scheduleWallpaper()
+  widgetDisplayId = display.id
+  const adaptToDisplay = sanitizePreferences(plannerStore.get('preferences')).adaptToDisplay
+  const size = fitWidget(normalSize, workArea, adaptToDisplay, mini)
+  target.setResizable(!mini)
+  target.setMinimumSize(size.minWidth, size.minHeight)
+  target.webContents.setZoomFactor(size.zoom)
+  target.setContentSize(size.width, size.height, false)
   applyRoundedWindowShape(target)
   snapWidgetToCorner(target)
   destroyGlassPanel()
-  syncGlassPanelBounds(target)
+  if (target.isVisible()) {
+    syncGlassPanelBounds(target)
+    glassPanel?.show(0)
+  }
 }
 
 function scheduleWidgetGeometryRestore() {
@@ -360,32 +291,11 @@ function scheduleWidgetGeometryRestore() {
   }, 180)
 }
 
-function getCornerPosition(target: BrowserWindow, corner: typeof snapCorner) {
-  const { workArea } = screen.getDisplayMatching(target.getBounds())
-  const margin = 0
+function snapWidgetToCorner(target: BrowserWindow) {
   const bounds = target.getBounds()
-  const left = workArea.x + margin
-  const right = workArea.x + workArea.width - bounds.width - margin
-  const top = workArea.y + margin
-  const bottom = workArea.y + workArea.height - bounds.height - margin
-
-  return {
-    x: corner.endsWith('right') ? right : left,
-    y: corner.startsWith('bottom') ? bottom : top,
-  }
-}
-
-function snapWidgetToCorner(target: BrowserWindow, corner = snapCorner) {
-  const position = getCornerPosition(target, corner)
-  const x = Math.round(position.x)
-  const y = Math.round(position.y)
-  const bounds = target.getBounds()
-
-  snapCorner = corner
-
-  if (Math.abs(bounds.x - x) <= 1 && Math.abs(bounds.y - y) <= 1) {
-    return
-  }
+  const { workArea } = screen.getDisplayMatching(bounds)
+  const { x, y } = topRight(workArea, bounds.width)
+  if (bounds.x === x && bounds.y === y) return
 
   if (programmaticMoveTimer) clearTimeout(programmaticMoveTimer)
   isProgrammaticMove = true
@@ -396,23 +306,17 @@ function snapWidgetToCorner(target: BrowserWindow, corner = snapCorner) {
   }, 160)
 }
 
-function nearestSnapCorner(target: BrowserWindow) {
-  const bounds = target.getBounds()
-  const { workArea } = screen.getDisplayMatching(bounds)
-  const centerX = bounds.x + bounds.width / 2
-  const centerY = bounds.y + bounds.height / 2
-  const horizontal = centerX < workArea.x + workArea.width / 2 ? 'left' : 'right'
-  const vertical = centerY < workArea.y + workArea.height / 2 ? 'top' : 'bottom'
-  return `${vertical}-${horizontal}` as typeof snapCorner
-}
-
 function scheduleSnap(target: BrowserWindow) {
   if (isProgrammaticMove) return
   if (snapTimer) clearTimeout(snapTimer)
   snapTimer = setTimeout(() => {
     snapTimer = null
     if (!target.isDestroyed()) {
-      snapWidgetToCorner(target, nearestSnapCorner(target))
+      if (screen.getDisplayMatching(target.getBounds()).id !== widgetDisplayId) {
+        restoreWidgetGeometry(target)
+      } else {
+        snapWidgetToCorner(target)
+      }
     }
   }, 520)
 }
@@ -426,6 +330,45 @@ function zOrderHelperPath() {
   const helperName = 'zorder-helper.exe'
   if (app.isPackaged) return path.join(process.resourcesPath, helperName)
   return path.join(process.env.APP_ROOT, 'build', helperName)
+}
+
+const wallpaperCache = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Themes', 'TranscodedWallpaper')
+let wallpaperTimer: NodeJS.Timeout | undefined
+let wallpaperRequest = 0
+
+async function readWallpaper(target: BrowserWindow) {
+  try {
+    const { x, y, width, height } = physicalWidgetBounds(target)
+    const args = ['--wallpaper', String(x + Math.floor(width / 2)), String(y + Math.floor(height / 2))]
+    const { stdout } = await promisify(execFile)(zOrderHelperPath(), args, { windowsHide: true, timeout: 3500 })
+    if (/^#[0-9a-f]{6}$/i.test(stdout)) return stdout
+    const image = await nativeImage.createThumbnailFromPath(stdout, { width: 96, height: 96 })
+    if (!image.isEmpty()) return wallpaperColor(image.toBitmap())
+  } catch {
+    // Remote sessions may not expose a monitor-specific wallpaper.
+  }
+  const cache = nativeImage.createFromBuffer(await readFile(wallpaperCache))
+  return cache.isEmpty() ? null : wallpaperColor(cache.resize({ width: 64 }).toBitmap())
+}
+
+function scheduleWallpaper() {
+  clearTimeout(wallpaperTimer)
+  const request = ++wallpaperRequest
+  if (process.platform !== 'win32' || !sanitizePreferences(plannerStore.get('preferences')).followWallpaper) return
+  wallpaperTimer = setTimeout(async () => {
+    const target = win
+    if (!target || target.isDestroyed()) return
+    const color = await readWallpaper(target).catch(() => null)
+    if (request === wallpaperRequest && !target.isDestroyed()) target.webContents.send('planner:wallpaper', color)
+  }, 350)
+}
+
+function watchWallpaper(enabled: boolean) {
+  unwatchFile(wallpaperCache, scheduleWallpaper)
+  if (enabled && process.platform === 'win32') {
+    watchFile(wallpaperCache, { interval: 4000, persistent: false }, scheduleWallpaper)
+  }
+  scheduleWallpaper()
 }
 
 function sendWidgetBehindOtherApps(target = win) {
@@ -464,7 +407,6 @@ function showWidget(focus = false) {
   win.setIgnoreMouseEvents(false)
   snapWidgetToCorner(win)
   win.showInactive()
-  ensureGlassPanel(win)
   syncGlassPanelBounds(win)
   glassPanel?.show(focus ? 120 : 60)
   win.setSkipTaskbar(true)
@@ -504,7 +446,7 @@ function updateTrayMenu() {
     },
   ])
 
-  tray.setToolTip('计划小组件')
+  tray.setToolTip('映程')
   tray.setContextMenu(menu)
 }
 
@@ -636,8 +578,9 @@ function registerIpc() {
 
   ipcMain.handle('planner:save-short-tasks', (_event, tasks: unknown) => {
     const sanitized = sanitizeShortTasks(tasks)
+    const previousDue = new Map(plannerStore.get('shortTasks').map(task => [task.id, task.dueAt]))
     plannerStore.set('shortTasks', sanitized)
-    const alive = new Set(sanitized.filter(task => !task.completed).map(task => task.id))
+    const alive = new Set(sanitized.filter(task => !task.completed && previousDue.get(task.id) === task.dueAt).map(task => task.id))
     const notified = plannerStore.get('notifiedTaskIds').filter(id => alive.has(id))
     plannerStore.set('notifiedTaskIds', notified)
     return sanitized
@@ -651,8 +594,35 @@ function registerIpc() {
 
   ipcMain.handle('planner:save-preferences', (_event, preferences: unknown) => {
     const sanitized = sanitizePreferences(preferences)
+    const previous = sanitizePreferences(plannerStore.get('preferences'))
     plannerStore.set('preferences', sanitized)
+    if (previous.liveRefraction !== sanitized.liveRefraction && win && !win.isDestroyed()) {
+      liveRefraction = sanitized.liveRefraction
+      destroyGlassPanel()
+      ensureGlassPanel(win)
+      glassPanel?.show(0)
+    }
+    if (previous.adaptToDisplay !== sanitized.adaptToDisplay) restoreWidgetGeometry()
+    if (previous.followWallpaper !== sanitized.followWallpaper) watchWallpaper(sanitized.followWallpaper)
     return sanitized
+  })
+
+  ipcMain.on('planner:request-wallpaper', event => {
+    if (event.sender === win?.webContents) scheduleWallpaper()
+  })
+
+  ipcMain.on('planner:set-mini', (event, value: unknown) => {
+    if (!win || event.sender !== win.webContents || typeof value !== 'boolean' || mini === value) return
+    mini = value
+    restoreWidgetGeometry(win)
+  })
+
+  ipcMain.on('planner:focus-finished', (event, rest: unknown) => {
+    if (event.sender !== win?.webContents || !Notification.isSupported()) return
+    new Notification({
+      title: rest === true ? '休息结束' : '本轮专注完成',
+      body: rest === true ? '准备好后，开始下一轮专注。' : '休息 5 分钟，放松一下。',
+    }).show()
   })
 
   ipcMain.on('planner:celebrate', () => {
@@ -662,22 +632,17 @@ function registerIpc() {
 }
 
 async function createWindow() {
-  const startHidden = !process.argv.includes('--show')
+  const startHidden = process.argv.includes('--hidden') && !process.argv.includes('--show')
 
   win = new BrowserWindow({
-    title: '计划小组件',
-    width: WIDGET_WIDTH,
-    height: WIDGET_HEIGHT,
-    minWidth: WIDGET_WIDTH,
-    minHeight: WIDGET_HEIGHT,
-    maxWidth: WIDGET_WIDTH,
-    maxHeight: WIDGET_HEIGHT,
+    title: '映程',
+    ...DEFAULT_SIZE,
     useContentSize: true,
     show: false,
     frame: false,
     transparent: true,
     skipTaskbar: true,
-    resizable: false,
+    resizable: true,
     maximizable: false,
     fullscreenable: false,
     focusable: true,
@@ -691,6 +656,7 @@ async function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: false,
     },
   })
   win.setSkipTaskbar(true)
@@ -723,7 +689,8 @@ async function createWindow() {
   }, 1200)
 
   win.webContents.on('did-finish-load', () => {
-    win?.webContents.send('main-process-message', new Date().toLocaleString())
+    mini = false
+    restoreWidgetGeometry(win)
     if (!startHidden) {
       showWidget(true)
     }
@@ -750,10 +717,17 @@ async function createWindow() {
   win.on('focus', () => scheduleWidgetBehindOtherApps(80))
   win.on('blur', () => scheduleWidgetBehindOtherApps(40))
 
+  win.on('resized', () => {
+    if (!win || mini) return
+    const [width, height] = win.getContentSize()
+    const zoom = win.webContents.getZoomFactor()
+    normalSize = { width: Math.round(width / zoom), height: Math.round(height / zoom) }
+    restoreWidgetGeometry(win)
+  })
+
   win.on('resize', () => {
     if (win) {
       applyRoundedWindowShape(win)
-      snapWidgetToCorner(win)
       syncGlassPanelBounds(win)
       scheduleWidgetBehindOtherApps(120)
     }
@@ -794,6 +768,8 @@ app.whenReady().then(() => {
   createTray()
   createWindow()
   startReminderLoop()
+  watchWallpaper(sanitizePreferences(plannerStore.get('preferences')).followWallpaper)
+  if (process.platform === 'win32') win?.hookWindowMessage(0x001a, scheduleWallpaper) // WM_SETTINGCHANGE
   screen.on('display-metrics-changed', () => scheduleWidgetGeometryRestore())
   screen.on('display-added', () => scheduleWidgetGeometryRestore())
   screen.on('display-removed', () => scheduleWidgetGeometryRestore())
@@ -820,6 +796,8 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   if (reminderTimer) clearInterval(reminderTimer)
+  unwatchFile(wallpaperCache, scheduleWallpaper)
+  clearTimeout(wallpaperTimer)
   if (snapTimer) clearTimeout(snapTimer)
   if (bottomTimer) clearTimeout(bottomTimer)
   if (programmaticMoveTimer) clearTimeout(programmaticMoveTimer)

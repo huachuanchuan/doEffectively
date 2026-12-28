@@ -1,6 +1,7 @@
 {
   "appId": "local.glass.planner",
-  "productName": "GlassPlanner",
+  "productName": "映程",
+  "executableName": "GlassPlanner",
   "asar": true,
   "asarUnpack": [
     "node_modules/@hicccc77/electron-liquid-glass/**/*"

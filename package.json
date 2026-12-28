@@ -1,8 +1,8 @@
 {
   "name": "doeffectively",
-  "version": "2.3.2",
+  "version": "2.4.1",
   "main": "dist-electron/main/index.js",
-  "description": "A translucent desktop todo and planning widget.",
+  "description": "映程，随壁纸配色的桌面计划工具，连接每日待办与长期目标。",
   "author": "Glass Planner",
   "license": "MIT",
   "private": true,
