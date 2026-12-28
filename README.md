@@ -1,99 +1,98 @@
-<p align="center">
-  <img src="build/logo-liquid.png" width="128" height="128" alt="GlassPlanner 图标" />
-</p>
+<p align="center"><strong>简体中文</strong> | <a href="README.en.md" lang="en">English</a></p>
 
-<h1 align="center">GlassPlanner</h1>
+<p align="center"><img src="build/icon.png" width="96" height="96" alt="映程图标" /></p>
+
+<h1 align="center">映程</h1>
 
 <p align="center">
-  一款常驻桌面的 Windows 计划小组件，用透明液态玻璃承载短期任务与长期规划。
+  把今天的待办和长期目标放在 Windows 桌面的右上角。
 </p>
 
 <p align="center">
   <a href="https://github.com/huachuanchuan/doEffectively/releases/latest"><img src="https://img.shields.io/github/v/release/huachuanchuan/doEffectively?display_name=tag&sort=semver&style=flat-square" alt="最新版本" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="支持 Windows 10 和 Windows 11" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/huachuanchuan/doEffectively?style=flat-square" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/tests-15%2F15%20passing-2ea44f?style=flat-square" alt="15 项测试全部通过" />
 </p>
 
-GlassPlanner 把每天要做的事和需要长期推进的目标放在同一个小窗口里。它不会占用任务栏，能够贴靠屏幕角落，并通过原生 Windows 图形接口呈现桌面壁纸的实时折射效果。
+<p align="center">
+  <a href="https://github.com/huachuanchuan/doEffectively/releases/download/v2.4.1/YingCheng_2.4.1.exe"><strong>下载映程 2.4.1 · Windows x64</strong></a>
+  &nbsp; | &nbsp; <a href="https://github.com/huachuanchuan/doEffectively/releases/latest">最新版本与更新记录</a>
+</p>
 
-项目不需要账号或云服务。计划、偏好设置和提醒状态都保存在本机。
+映程（YingCheng，原 GlassPlanner）是一款桌面计划小组件，默认跟随壁纸配色，不占用任务栏。无需注册账号，计划、偏好和提醒记录都保存在本机。
 
-## 下载
+<p align="center">
+  <img src="docs/screenshots/tasks.png" width="320" alt="浅色任务视图，今日完成 3 项，还有 2 项待办" />
+  <img src="docs/screenshots/goals.png" width="320" alt="深色长期规划视图，分别显示时间进度和关联任务完成数" />
+</p>
 
-当前稳定版本：**v2.3.2**
+## 安装与上手
 
-| 平台 | 安装包 | 说明 |
-| --- | --- | --- |
-| Windows x64 | [下载 GlassPlanner 2.3.2](https://github.com/huachuanchuan/doEffectively/releases/download/v2.3.2/GlassPlanner_2.3.2.exe) | Windows 10 2004 或更高版本 |
+1. 下载并运行 x64 安装包，支持 Windows 10 版本 2004（内部版本 19041）及以上版本和 Windows 11。升级时可以沿用 GlassPlanner 的安装目录，原有计划和设置会保留。
+2. 打开映程，在“任务”底部输入第一项待办，按回车保存。按 `Ctrl + Shift + T` 可以随时显示或隐藏窗口。
+3. 在“长期规划”中新建一个目标，填写起止日期。回到“任务”，点击快速输入框旁的调节图标，在“关联长期规划”中选择该目标并保存任务。
 
-也可以前往 [Releases](https://github.com/huachuanchuan/doEffectively/releases) 查看历史版本和更新说明。
+以上图中的摄影集为例，**69%** 表示计划周期已过去的时间，**关联 2/3** 表示三项关联任务已完成两项。时间走到 100% 后，仍需手动勾选目标，或从更多菜单中延期。
 
-> 安装程序暂未使用商业代码签名证书。Windows SmartScreen 首次运行时可能显示安全提示，请确认下载来源为本仓库后再继续。
+> 安装包尚未签名。首次运行时，Windows SmartScreen 可能显示安全提示，请先核对下载来源是否为本仓库的 Releases 页面。
 
 ## 主要功能
 
-### 短期计划
+### 任务与规划
 
-- 按日期组织短期计划和任务。
-- 为任务设置截止时间与优先级。
-- 可将短期任务关联到一项长期规划。
-- 完成、编辑或删除任务，完成整组任务后自动收纳到折叠区域。
-- 任务到期前 5 分钟发送 Windows 通知。
+- 在“任务”底部输入内容并按回车快速添加。点击输入框右侧的调节图标，设置截止日期、优先级、短期计划和关联的长期规划。
+- 按今天、明天、未来七天或全部筛选。今天也会列出以往逾期的待办，未来七天从明天起算。进度环只统计今天截止的任务。
+- 点击时间或优先级切换排序，右键任务可置顶、编辑、开始专注或删除。删除后有 8 秒可以撤销。
+- 点击文件夹管理短期计划。在“长期规划”中查看时间进度和关联任务数，点击更多操作可延期。
+- 勾选完成的任务与规划会进入“已完成”，取消勾选即可恢复。应用运行时会在任务到期前 5 分钟内发送 Windows 通知。
 
-### 长期规划
+### 专注计时
 
-- 设置开始日期与结束日期，并按时间自动显示进度。
-- 查看已关联短期任务的完成数量。
-- 直接勾选完成，已完成规划统一折叠收纳。
-- 点击“延期”后重新选择结束日期。
-- 自动统计进行中、已完成和已逾期的规划数量。
+- 点击顶部番茄钟开始 25 分钟专注，可关联待办或自由计时。专注结束后可开始 5 分钟休息。
+- 计时期间可返回列表或切换迷你模式，随时暂停和继续。退出程序会结束当前计时。
 
 ### 桌面体验
 
-- 基于 DXGI Desktop Duplication、D3D11 与 DirectComposition 的原生液态玻璃背景。
-- 中心保持通透，折射集中在玻璃边缘，并带有克制的色散效果。
-- 固定逻辑尺寸，在不同显示器缩放比例下保持一致。
-- 自动贴靠最近的屏幕角落，不占用任务栏。
+- 默认使用单窗口半透明背景。需要实时折射时可在设置中打开“实时玻璃折射”。
+- 默认窗口为 360 × 440，可拖动边缘调整大小。迷你模式为 320 × 72，显示当天进度及下一项任务或计时。
+- 默认适应当前屏幕可用区域，分辨率或缩放比例发生变化时自动调整。
+- 普通和迷你窗口均紧贴当前屏幕工作区右上角。拖到另一块显示器后会在该屏幕右上角停靠。
 - 托盘单击显示或隐藏，右键菜单可退出应用。
 - 全局快捷键 `Ctrl + Shift + T` 显示或隐藏窗口。
 - 安装版会随 Windows 登录启动，并默认隐藏在托盘中。
 
 ### 个性化
 
-- 调整字体、字号、文字颜色、强调色和玻璃色调。
-- 在窗口底部直接点击并编辑座右铭。
+- 默认开启“跟随桌面壁纸”，按窗口所在显示器的壁纸调整强调色、文字和玻璃背景。关闭后恢复手动配色。
+- Windows 壁纸轮换后自动取色。远程会话无法读取单屏壁纸时尝试系统壁纸缓存，均不可用时沿用手动颜色。
+- 可在设置中切换浅色和深色，调整背景不透明度、字体和字号，或关闭“适应当前分辨率”。
+- 点击今日进度标题下的座右铭可直接编辑，也可在设置中修改。
 - 外观设置即时预览并自动保存。
 
-## 系统要求
+原生折射需要桌面窗口管理器和硬件加速。折射不可用时，应用会回退到单窗口半透明背景。目前仅提供 Windows x64 安装包。
 
-- Windows 10 2004（build 19041）或更高版本。
-- 64 位 Windows 系统。
-- 建议开启桌面窗口管理器和硬件加速。
+## 快捷键
 
-原生折射不可用时，应用会自动回退到 Windows 亚克力背景。macOS 和 Linux 目前没有提供安装包。
+| 按键 | 操作 |
+| --- | --- |
+| Ctrl + N | 聚焦快速添加任务 |
+| Ctrl + F | 搜索所有任务和规划 |
+| Ctrl + M | 切换迷你模式 |
+| Ctrl + Z | 在输入框外撤销最近一次删除 |
+| Esc | 返回列表或退出当前操作 |
+| Ctrl + Shift + T | 全局显示或隐藏小组件 |
 
-## 使用说明
-
-1. 从 [Releases](https://github.com/huachuanchuan/doEffectively/releases/latest) 下载并安装最新版本。
-2. 通过短期区域右上角的 `+` 创建当天计划，再添加具体任务。
-3. 在长期区域创建目标，并设置开始与结束日期。
-4. 编辑短期任务时，可以选择一项长期规划作为关联目标。
-5. 点击右上角齿轮调整外观；点击底部座右铭即可直接编辑。
-
-关闭窗口不会退出程序，GlassPlanner 会继续驻留系统托盘。需要完全退出时，请在托盘菜单中选择“退出”。
+关闭窗口后，映程会继续驻留系统托盘。需要完全退出时，请在托盘菜单中选择“退出”。
 
 ## 关于截图与录屏
 
-为了避免桌面捕获把窗口文字再次折射进玻璃背景，启用原生玻璃时，GlassPlanner 会将内容窗口和玻璃面板排除在 Windows 屏幕捕获之外。因此部分截图、录屏或远程控制软件可能无法捕获完整窗口。
-
-这是消除滚动和折叠残影所必需的行为，不影响屏幕上的实际显示。
+默认模式不采集桌面画面，截图、录屏或远程桌面可能显示窗口内容。打开“实时玻璃折射”后，程序会尝试将内容窗口和玻璃面板排除在 Windows 屏幕捕获之外。若出现重影或远程桌面看不到窗口，关闭该选项即可，壁纸配色仍然可用。
 
 ## 本地开发
 
 ### 环境
 
-- Node.js 18 或更高版本
+- Node.js 20 或更高版本，建议使用 Node.js 22
 - npm
 - Windows 10/11 x64
 
@@ -102,7 +101,7 @@ GlassPlanner 把每天要做的事和需要长期推进的目标放在同一个�
 ```powershell
 git clone https://github.com/huachuanchuan/doEffectively.git
 cd doEffectively
-npm install
+npm ci
 npm run dev
 ```
 
@@ -112,19 +111,17 @@ npm run dev
 npm test
 ```
 
-当前回归测试覆盖窗口尺寸、数据校验、长期计划完成状态、折叠区域、延期逻辑、透明玻璃参数、捕获反馈和字体绘制稳定性等关键行为。
+回归测试覆盖窗口尺寸和圆角、数据校验、日期筛选、置顶排序、旧计划关联、时间进度、壁纸取色、重影防护和多尺寸图标等行为。
 
 ### 构建 Windows 安装包
+
+修改图标源文件 `public/favicon.svg` 后，运行 `npm run icon` 重新生成桌面和托盘图标。设置页使用同一图形的单色版 `public/mark.svg`，随主题配色。
 
 ```powershell
 npm run build
 ```
 
-构建结果位于：
-
-```text
-release/<version>/GlassPlanner_<version>.exe
-```
+安装包生成在 `release/<version>/映程_<version>.exe`。GitHub 上的安装包使用英文文件名。为兼容原有快捷方式和登录启动项，安装后的主程序仍叫 `GlassPlanner.exe`。
 
 ## 技术栈
 
@@ -144,8 +141,10 @@ electron/
 └─ preload/          受限的渲染进程桥接 API
 src/
 ├─ App.tsx           计划管理与设置界面
-├─ App.css           液态玻璃视觉系统
-└─ hooks/            动态任务紧急度计算
+├─ Editors.tsx       任务、规划和外观设置表单
+├─ planner.ts        任务筛选、排序与进度计算
+├─ App.css           布局与主题
+└─ hooks/            专注计时与任务紧急度计算
 scripts/             图标、预览和原生玻璃验证脚本
 tests/               回归测试
 build/               图标和打包资源
@@ -155,15 +154,15 @@ build/               图标和打包资源
 
 - 不要求注册账号。
 - 不上传计划或偏好设置。
-- 数据通过 `electron-store` 保存在本地。
+- 数据通过 `electron-store` 保存在 `%APPDATA%\doeffectively\planner-data.json`。备份前请先从托盘退出应用，再复制该文件。
 - 渲染进程启用沙箱和上下文隔离，并关闭 Node.js 直接访问。
 - 主进程会校验渲染进程提交的计划数据后再写入本地存储。
 
-原生玻璃需要在本地读取桌面画面以生成实时折射，但画面只在 GPU 管线中处理，不会上传到网络。
+壁纸取色只读取本机壁纸。开启实时玻璃折射后，桌面画面在本地 GPU 管线中处理，不会上传到网络。
 
 ## 参与贡献
 
-欢迎通过 [Issues](https://github.com/huachuanchuan/doEffectively/issues) 报告问题或提出建议。提交 Pull Request 前，请先运行：
+欢迎通过 [Issues](https://github.com/huachuanchuan/doEffectively/issues) 报告问题或提出建议。提交 Pull Request 前，请同步修改中英文说明，并运行以下命令。
 
 ```powershell
 npm test
