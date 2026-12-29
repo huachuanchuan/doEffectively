@@ -115,6 +115,7 @@ function App() {
       return
     }
     let cancelled = false
+    const unsubscribe = api.onChanged?.(data => setItems(data))
     api.getData().then(data => {
       if (cancelled) return
       const normalized = reconcileShortPlanData(data.shortPlans ?? [], data.shortTasks ?? [])
@@ -123,7 +124,7 @@ function App() {
       setReady(true)
     }).catch(() => setError('读取失败，请重新打开小组件'))
     const tick = window.setInterval(() => setNow(new Date()), 30_000)
-    return () => { cancelled = true; window.clearInterval(tick) }
+    return () => { cancelled = true; unsubscribe?.(); window.clearInterval(tick) }
   }, [api])
 
   useEffect(() => {

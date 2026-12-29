@@ -21,6 +21,8 @@ import Store from 'electron-store'
 import { DEFAULT_PREFERENCES, sanitizePreferences } from '../../src/preferences'
 import { DEFAULT_SIZE, fitWidget, topRight } from './geometry'
 import { wallpaperColor } from './wallpaper'
+import { devices } from './devices'
+import type { Ledger } from './sync'
 import * as liquidGlass from '@hicccc77/electron-liquid-glass'
 import type { GlassPanel } from '@hicccc77/electron-liquid-glass'
 
@@ -144,7 +146,8 @@ function sanitizeLongTasks(value: unknown): LongTask[] {
   })
 }
 
-const plannerStoreBase = new Store<PlannerData>({
+let sync: ReturnType<typeof devices>
+const plannerStoreBase = new Store<PlannerData & { ledger?: Ledger }>({
   name: 'planner-data',
   defaults: {
     shortPlans: [],
@@ -559,11 +562,22 @@ function setupAutoLaunch() {
   })
 }
 
-function registerIpc() {
-  ipcMain.handle('planner:get-data', () => ({
+function readItems() {
+  return {
     shortPlans: sanitizeShortPlans(plannerStore.get('shortPlans')),
     shortTasks: sanitizeShortTasks(plannerStore.get('shortTasks')),
     longTasks: sanitizeLongTasks(plannerStore.get('longTasks')),
+  }
+}
+
+function registerIpc() {
+  sync = devices(plannerStoreBase, readItems, items => win?.webContents.send('planner:changed', items))
+  ipcMain.handle('planner:sync', (event, action, data) => {
+    if (event.sender !== win?.webContents) throw Error('无效窗口')
+    return sync.command(action, data)
+  })
+  ipcMain.handle('planner:get-data', () => ({
+    ...readItems(),
     notifiedTaskIds: Array.isArray(plannerStore.get('notifiedTaskIds'))
       ? plannerStore.get('notifiedTaskIds').filter(id => typeof id === 'string').slice(0, MAX_SHORT_TASKS)
       : [],
@@ -573,6 +587,7 @@ function registerIpc() {
   ipcMain.handle('planner:save-short-plans', (_event, plans: unknown) => {
     const sanitized = sanitizeShortPlans(plans)
     plannerStore.set('shortPlans', sanitized)
+    sync.saved()
     return sanitized
   })
 
@@ -580,6 +595,7 @@ function registerIpc() {
     const sanitized = sanitizeShortTasks(tasks)
     const previousDue = new Map(plannerStore.get('shortTasks').map(task => [task.id, task.dueAt]))
     plannerStore.set('shortTasks', sanitized)
+    sync.saved()
     const alive = new Set(sanitized.filter(task => !task.completed && previousDue.get(task.id) === task.dueAt).map(task => task.id))
     const notified = plannerStore.get('notifiedTaskIds').filter(id => alive.has(id))
     plannerStore.set('notifiedTaskIds', notified)
@@ -589,6 +605,7 @@ function registerIpc() {
   ipcMain.handle('planner:save-long-tasks', (_event, tasks: unknown) => {
     const sanitized = sanitizeLongTasks(tasks)
     plannerStore.set('longTasks', sanitized)
+    sync.saved()
     return sanitized
   })
 
@@ -795,6 +812,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  sync?.stop()
   if (reminderTimer) clearInterval(reminderTimer)
   unwatchFile(wallpaperCache, scheduleWallpaper)
   clearTimeout(wallpaperTimer)

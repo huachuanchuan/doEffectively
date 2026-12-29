@@ -1,6 +1,12 @@
 import { ipcRenderer, contextBridge } from 'electron'
 
 contextBridge.exposeInMainWorld('plannerApi', {
+  sync: (action: string, data?: unknown) => ipcRenderer.invoke('planner:sync', action, data),
+  onChanged: (listener: (items: unknown) => void) => {
+    const receive = (_event: Electron.IpcRendererEvent, items: unknown) => listener(items)
+    ipcRenderer.on('planner:changed', receive)
+    return () => ipcRenderer.removeListener('planner:changed', receive)
+  },
   onWallpaper: (listener: (color: string | null) => void) => {
     const receive = (_event: Electron.IpcRendererEvent, color: string | null) => listener(color)
     ipcRenderer.on('planner:wallpaper', receive)

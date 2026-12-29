@@ -59,7 +59,18 @@ interface PlannerData {
   preferences: AppearancePreferences
 }
 
+interface SyncInfo {
+  mode: 'lan' | 'dav'
+  user: string
+  url: string
+  code: string
+  addresses: string[]
+  message: string
+}
+
 interface PlannerApi {
+  sync?: (action: string, data?: { url: string, user: string, password: string }) => Promise<SyncInfo>
+  onChanged?: (listener: (data: Pick<PlannerData, 'shortPlans' | 'shortTasks' | 'longTasks'>) => void) => () => void
   onWallpaper?: (listener: (color: string | null) => void) => () => void
   setMini: (mini: boolean) => void
   notifyFocus: (rest: boolean) => void

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { displayPlanDate, formatPlanDate, PRIORITY_OPTIONS, todayInputDate, toInputTime } from './planner'
 import { DEFAULT_PREFERENCES } from './preferences'
 import { IconButton } from './Icons'
@@ -119,6 +119,7 @@ export function Settings({ prefs, update, wallpaper }: {
 }) {
   const [motto, setMotto] = useState(prefs.motto)
   return <div className="editor settings">
+    {window.plannerApi?.sync && <DeviceSync sync={window.plannerApi.sync} />}
     <div className="setting-line">外观
       <div className="segmented">
         <button aria-pressed={prefs.theme === 'light'} onClick={() => update({ theme: 'light' })}>浅色</button>
@@ -164,4 +165,48 @@ export function Settings({ prefs, update, wallpaper }: {
     <button className="secondary" onClick={() => update({ ...DEFAULT_PREFERENCES, adaptToDisplay: prefs.adaptToDisplay, motto: prefs.motto })}>恢复默认外观</button>
     <small>Ctrl + N 新建任务　Ctrl + F 搜索<br />Ctrl + M 迷你模式　Ctrl + Z 撤销删除<br />Ctrl + Shift + T 显示或隐藏窗口</small>
   </div>
+}
+
+function DeviceSync({ sync }: { sync: NonNullable<PlannerApi['sync']> }) {
+  const [info, setInfo] = useState<SyncInfo>()
+  const [url, setUrl] = useState('')
+  const [user, setUser] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    void sync('status').then(s => { setInfo(s); setUrl(s.url); setUser(s.user) })
+    const timer = setInterval(() => void sync('status').then(setInfo), 3000)
+    return () => clearInterval(timer)
+  }, [sync])
+  async function act(action: string) {
+    try {
+      setInfo(await sync(action, action === 'dav' ? { url: url.trim(), user: user.trim(), password } : undefined))
+      setError('')
+      setPassword('')
+    } catch { setError('未保存，请检查 HTTPS 目录、账号、密码或稍后重试') }
+  }
+  return <details>
+    <summary>设备同步　<small>{info?.mode === 'dav' ? 'WebDAV' : '局域网直连'}</small></summary>
+    <div className="editor">
+      <small role="status">{error || info?.message}</small>
+      {info?.mode === 'dav' ? <button className="secondary" onClick={() => act('run')}>立即同步</button> :
+        info?.code ? <>
+          <small>同一网络下，在手机上选择局域网，输入下面的电脑地址和配对码。只向自己的设备提供配对码。</small>
+          <strong>{info.addresses.join(' / ') || '请连接局域网'}</strong>
+          <label>配对码<input readOnly value={info.code} onFocus={e => e.target.select()} /></label>
+        </> : <button className="secondary" onClick={() => act('pair')}>开启局域网配对</button>}
+      {(info?.code || info?.url) && <button className="secondary" onClick={() => act('off')}>
+        {info.code ? '停止直连并撤销配对' : '断开 WebDAV，返回局域网'}</button>}
+      <details>
+        <summary>WebDAV / NAS</summary>
+        <div className="editor">
+          <small>两端填同一个已存在的 HTTPS 私有目录。启用后将停止局域网直连。</small>
+          <label>目录地址<input value={url} placeholder="https://nas.example/dav/plans/" onChange={e => setUrl(e.target.value)} /></label>
+          <label>账号<input value={user} onChange={e => setUser(e.target.value)} /></label>
+          <label>应用密码<input type="password" value={password} onChange={e => setPassword(e.target.value)} /></label>
+          <button className="primary" onClick={() => act('dav')}>保存并同步</button>
+        </div>
+      </details>
+    </div>
+  </details>
 }
