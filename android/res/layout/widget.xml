@@ -1,0 +1,13 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/card" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/glass" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="28dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/day" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textStyle="bold" android:textSize="14sp" android:maxLines="1" android:text="映程"/>
+            <TextView android:id="@+id/add" android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:textSize="21sp" android:text="＋" android:contentDescription="添加任务"/>
+        </LinearLayout>
+        <ImageView android:id="@+id/ring" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:visibility="gone"/>
+        <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"/>
+        <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="20dp" android:gravity="center_vertical" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
+    </LinearLayout>
+</FrameLayout>

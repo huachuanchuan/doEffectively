@@ -1,6 +1,6 @@
 {
   "name": "doeffectively",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "main": "dist-electron/main/index.js",
   "description": "映程，随壁纸配色的桌面计划工具，连接每日待办与长期目标。",
   "author": "Glass Planner",
@@ -14,7 +14,7 @@
   "type": "module",
   "scripts": {
     "dev": "node ./node_modules/vite/bin/vite.js",
-    "test": "node tests/regressions.test.mjs",
+    "test": "node tests/regressions.test.mjs && node --test tests/sync.test.mjs tests/mobile.test.mjs",
     "build": "node ./node_modules/typescript/bin/tsc && node ./node_modules/vite/bin/vite.js build && node ./node_modules/electron-builder/cli.js",
     "preview": "node ./node_modules/vite/bin/vite.js preview",
     "icon": "node scripts/generate-icon.mjs"
