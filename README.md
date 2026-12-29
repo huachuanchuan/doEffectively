@@ -5,21 +5,22 @@
 <h1 align="center">映程</h1>
 
 <p align="center">
-  把今天的待办和长期目标放在 Windows 桌面的右上角。
+  在 Windows 桌面安排计划，在 Android 手机上随手勾选。
 </p>
 
 <p align="center">
   <a href="https://github.com/huachuanchuan/doEffectively/releases/latest"><img src="https://img.shields.io/github/v/release/huachuanchuan/doEffectively?display_name=tag&sort=semver&style=flat-square" alt="最新版本" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="支持 Windows 10 和 Windows 11" />
+  <img src="https://img.shields.io/badge/Android-8%2B-18765B?style=flat-square" alt="Android 8 及以上" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/huachuanchuan/doEffectively?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/huachuanchuan/doEffectively/releases/download/v2.4.1/YingCheng_2.4.1.exe"><strong>下载映程 2.4.1 · Windows x64</strong></a>
-  &nbsp; | &nbsp; <a href="https://github.com/huachuanchuan/doEffectively/releases/latest">最新版本与更新记录</a>
+  <a href="https://github.com/huachuanchuan/doEffectively/releases/latest">GitHub 已发布版本</a>
+  &nbsp; | &nbsp; <a href="#手机与电脑同步">配对与同步</a>
 </p>
 
-映程（YingCheng，原 GlassPlanner）是一款桌面计划小组件，默认跟随壁纸配色，不占用任务栏。无需注册账号，计划、偏好和提醒记录都保存在本机。
+映程（YingCheng，原 GlassPlanner）支持离线使用，无需注册映程账号。Windows 端停靠在桌面右上角，默认跟随壁纸配色。Android 端可在桌面查看进度、快速添加和完成任务。两端从 2.5.0 起支持免费局域网同步，也可使用自己的 WebDAV 服务。
 
 <p align="center">
   <img src="docs/screenshots/tasks.png" width="320" alt="浅色任务视图，今日完成 3 项，还有 2 项待办" />
@@ -34,7 +35,43 @@
 
 以上图中的摄影集为例，**69%** 表示计划周期已过去的时间，**关联 2/3** 表示三项关联任务已完成两项。时间走到 100% 后，仍需手动勾选目标，或从更多菜单中延期。
 
-> 安装包尚未签名。首次运行时，Windows SmartScreen 可能显示安全提示，请先核对下载来源是否为本仓库的 Releases 页面。
+> 本次构建的文件为 `映程_2.5.0.exe` 和 `YingCheng_2.5.0.apk`。Windows 安装包未签名，请核对文件来源。升级前可从托盘退出映程，备份 `%APPDATA%\doeffectively\planner-data.json`。
+
+## 手机与电脑同步
+
+### 默认使用局域网直连
+
+1. 让手机和电脑连接同一个可信局域网，电脑可用网线。保持电脑版运行，隐藏到托盘即可。
+2. 电脑打开 **设置 → 设备同步 → 开启局域网配对**。首次开启后才会监听 TCP 端口 `38421`。如果防火墙询问，只允许专用网络。不要将端口映射到公网。
+3. 手机安装并打开 APK，进入 **设备与设置 → 局域网直连**。输入电脑显示的内网 IPv4 地址和 32 位配对码，点 **保存并连接**。有多个地址时，选与手机同一网段的那个。
+4. 等待显示“已同步”，在电脑新建一项今日任务，在手机勾选，确认电脑的“已完成”中出现该任务。若连接失败，检查电脑地址是否变化，以及访客 Wi-Fi 是否隔离了设备。
+
+配对码是共享密钥，请勿公开。电脑端“停止直连并撤销配对”会使旧码失效。未配对时两端各自在本机保存计划。
+
+### 可选的 WebDAV 或 NAS
+
+在已有 WebDAV 服务或 NAS 上创建私有目录，给专用账号读写权限。两端均选择 **WebDAV / NAS**，填入同一个 HTTPS 目录地址，例如 `https://nas.example/dav/plans/`、账号及应用密码。电脑点“保存并同步”，手机点“保存并连接”。地址应直达目录，证书需受两端信任。服务需支持 Basic 认证、强 ETag 及条件写入。
+
+映程不收取同步费。服务端会保存可读的 `yingcheng-v1.json`，请限制访问并自行备份。启用 WebDAV 后停止直连。要切回直连，在电脑断开 WebDAV，重新开启配对，再在手机切换为局域网并输入新码。
+
+两种模式均同步待办、短期计划、长期规划及完成和删除状态。外观、提醒记录和专注计时留在各自设备。断网时可继续编辑。重连后打开手机应用或点“立即同步”。不同记录会合并，同一记录以较新的整条修改为准，建议两端开启自动校时。删除也会同步。手机前台约每 30 秒检查一次，后台申请每 15 分钟检查一次，系统省电策略可能推迟执行。电脑版 WebDAV 约每分钟检查一次。
+
+### 小米澎湃 OS 桌面组件
+
+在手机 **设备与设置 → 桌面组件** 选择尺寸并确认添加，也可长按桌面空白处，在小部件列表搜索“映程”。采用通用 [Android AppWidget](https://developer.android.com/develop/ui/views/appwidgets)，实际格数由桌面布局决定。
+
+| 尺寸 | 功能 |
+| --- | --- |
+| 2 × 2 | 今日进度环和待办总数 |
+| 4 × 2 | 最多两项待办及截止时间 |
+| 4 × 4 | 最多六项待办及截止时间 |
+
+点“＋”新建任务，点清单左侧圆圈完成任务。进度环只统计今天截止的任务，待办数包含逾期。玻璃效果使用半透明渐变和高光描边，保留壁纸细节。可调节不透明度并在白色和深色文字之间切换。以下是 Android 15 模拟器运行截图。
+
+<p align="center">
+  <img src="docs/screenshots/android.png" width="256" alt="手机任务列表及今日进度" />
+  <img src="docs/screenshots/widgets.png" width="256" alt="桌面上的半透明待办和进度组件" />
+</p>
 
 ## 主要功能
 
@@ -69,7 +106,7 @@
 - 点击今日进度标题下的座右铭可直接编辑，也可在设置中修改。
 - 外观设置即时预览并自动保存。
 
-原生折射需要桌面窗口管理器和硬件加速。折射不可用时，应用会回退到单窗口半透明背景。目前仅提供 Windows x64 安装包。
+Windows 原生折射需要桌面窗口管理器和硬件加速。折射不可用时，应用会回退到单窗口半透明背景。
 
 ## 快捷键
 
@@ -113,6 +150,17 @@ npm test
 
 回归测试覆盖窗口尺寸和圆角、数据校验、日期筛选、置顶排序、旧计划关联、时间进度、壁纸取色、重影防护和多尺寸图标等行为。
 
+### 构建 Android 与测试互通
+
+在 Windows PowerShell 7 中配置 `JAVA_HOME` 指向 JDK 17，`ANDROID_HOME` 指向已安装 Platform 36 和 Build Tools 35.0.0 的 Android SDK，`KOTLIN_LIB` 指向 Gradle 8.14.3 的 `lib` 目录，内含 Kotlin 2.0.21 编译器及运行库。先完成 `npm ci`。互通测试需要本地端口 38421 空闲和 Maven 的 `org.json:json:20240303` 测试依赖。
+
+```powershell
+pwsh -File android/build.ps1
+pwsh -File tests/mobile.ps1 -JsonJar 'C:\deps\json-20240303.jar'
+```
+
+APK 输出到 `release/<version>/`。首次构建在 `%LOCALAPPDATA%\YingChengBuild` 生成签名密钥和受当前 Windows 用户保护的密码。后续升级需沿用原签名，请安全保管密钥，不要提交至仓库。
+
 ### 构建 Windows 安装包
 
 修改图标源文件 `public/favicon.svg` 后，运行 `npm run icon` 重新生成桌面和托盘图标。设置页使用同一图形的单色版 `public/mark.svg`，随主题配色。
@@ -136,6 +184,7 @@ npm run build
 ## 项目结构
 
 ```text
+android/             原生 Kotlin 客户端、桌面组件与 APK 构建脚本
 electron/
 ├─ main/             Electron 主进程、窗口、托盘、通知与数据校验
 └─ preload/          受限的渲染进程桥接 API
@@ -153,7 +202,7 @@ build/               图标和打包资源
 ## 隐私与安全
 
 - 不要求注册账号。
-- 不上传计划或偏好设置。
+- 未配置同步时，计划只保存在本地。配对后通过局域网加密交换计划，选择 WebDAV 后才会上传至指定目录。偏好设置留在本机。
 - 数据通过 `electron-store` 保存在 `%APPDATA%\doeffectively\planner-data.json`。备份前请先从托盘退出应用，再复制该文件。
 - 渲染进程启用沙箱和上下文隔离，并关闭 Node.js 直接访问。
 - 主进程会校验渲染进程提交的计划数据后再写入本地存储。

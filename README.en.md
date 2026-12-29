@@ -5,21 +5,22 @@
 <h1 align="center">YingCheng 映程</h1>
 
 <p align="center">
-  Keep today’s tasks and long-term goals together in the top-right corner of your Windows desktop.
+  Plan on Windows and check off tasks on your Android home screen.
 </p>
 
 <p align="center">
   <a href="https://github.com/huachuanchuan/doEffectively/releases/latest"><img src="https://img.shields.io/github/v/release/huachuanchuan/doEffectively?display_name=tag&sort=semver&style=flat-square" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows 10 and 11" />
+  <img src="https://img.shields.io/badge/Android-8%2B-18765B?style=flat-square" alt="Android 8 and later" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/huachuanchuan/doEffectively?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/huachuanchuan/doEffectively/releases/download/v2.4.1/YingCheng_2.4.1.exe"><strong>Download YingCheng 2.4.1 for Windows x64</strong></a>
-  &nbsp; | &nbsp; <a href="https://github.com/huachuanchuan/doEffectively/releases/latest">Latest release and notes</a>
+  <a href="https://github.com/huachuanchuan/doEffectively/releases/latest">Published GitHub releases</a>
+  &nbsp; | &nbsp; <a href="#sync-your-phone-and-pc">Pairing and sync</a>
 </p>
 
-YingCheng (映程, formerly GlassPlanner) is a desktop planner that picks up colors from your wallpaper and stays out of the taskbar. Your plans, preferences and reminder history stay on your computer. No account is required.
+YingCheng (映程, formerly GlassPlanner) works offline without a YingCheng account. The Windows app follows your wallpaper and docks in the top-right corner. On Android, home screen widgets show progress and let you add and complete tasks. Starting with 2.5.0, both apps support free local network sync and optional WebDAV storage.
 
 <p align="center">
   <img src="docs/screenshots/tasks.png" width="320" alt="Light theme showing three tasks completed and two remaining today" />
@@ -36,7 +37,43 @@ The app interface is in Simplified Chinese. The labels below match the ones you�
 
 In the photo book example above, **69%** of the scheduled time has elapsed. **关联 2/3** means two of the three linked tasks are complete. When the time bar reaches 100%, check off the goal yourself or use the menu to extend its deadline.
 
-> The installer is unsigned. Windows SmartScreen may show a warning on first launch. Verify that you downloaded it from this repository’s Releases page.
+> The 2.5.0 build produces `映程_2.5.0.exe` and `YingCheng_2.5.0.apk`. The Windows installer is unsigned. Verify its source before running it. To back up your plans before upgrading, quit from the tray and copy `%APPDATA%\doeffectively\planner-data.json`.
+
+## Sync your phone and PC
+
+### Local network by default
+
+1. Connect both devices to the same trusted network. A wired PC works too. Keep the Windows app running in the tray.
+2. On Windows, open **设置 → 设备同步 → 开启局域网配对** to enable pairing. This starts a listener on TCP port `38421`. If prompted, allow access on private networks only. Keep this port off the public internet.
+3. Install the APK and open **设备与设置 → 局域网直连**. Enter the PC’s private IPv4 address and 32-character pairing code, then tap **保存并连接**. If multiple addresses appear, use the one on your phone's subnet.
+4. Wait for **已同步**, then create a task for today on Windows. Complete it on the phone and check **已完成** on Windows. If pairing fails, check for a changed PC address or guest Wi-Fi client isolation.
+
+Keep the pairing code private. Select **停止直连并撤销配对** on Windows to revoke it. Unpaired devices store their own data locally.
+
+### Optional WebDAV or NAS
+
+Create a private folder with read and write permissions for a dedicated account. Select **WebDAV / NAS** on both devices. Enter the same HTTPS directory URL, such as `https://nas.example/dav/plans/`, username and app password. Choose **保存并同步** on Windows and **保存并连接** on Android. Use a direct URL and a trusted certificate. The server must support Basic authentication, strong ETags and conditional writes.
+
+YingCheng charges no sync fee. The server stores a readable file named `yingcheng-v1.json`. Restrict access and keep backups. Selecting WebDAV stops local pairing. To switch back, disconnect WebDAV on the PC, enable pairing again and enter the new code in local network mode on your phone.
+
+Both modes sync tasks, short-term plans, goals, completion and deletions. Appearance, reminder history and focus timers stay local. Edit offline and reopen the mobile app or tap **立即同步** after reconnecting. Edits to different items merge. For the same item, the newest edit or deletion wins for the entire record. Keep both clocks synchronized. Android checks about every 30 seconds in the foreground and requests a background check every 15 minutes. Power management can delay it. Windows polls WebDAV about once a minute.
+
+### Xiaomi HyperOS home screen widgets
+
+Open **设备与设置 → 桌面组件**, select a size and confirm placement. You can also long-press the home screen and search for **映程** in the widget picker. The app uses [Android AppWidget](https://developer.android.com/develop/ui/views/appwidgets). Exact placement depends on your launcher grid.
+
+| Size | Content |
+| --- | --- |
+| 2 × 2 | Daily progress ring and pending count |
+| 4 × 2 | Up to two tasks and deadlines |
+| 4 × 4 | Up to six tasks and deadlines |
+
+Tap **＋** to add a task or the circle next to a task to complete it. The ring counts tasks due today. The pending count includes overdue tasks. A translucent gradient and a light rim let the wallpaper show through. Adjust opacity and switch between white and dark text in settings. These screenshots are from an Android 15 emulator.
+
+<p align="center">
+  <img src="docs/screenshots/android.png" width="256" alt="Today's progress and pending tasks in the Android app" />
+  <img src="docs/screenshots/widgets.png" width="256" alt="Translucent task list and progress widgets on the Android home screen" />
+</p>
 
 ## Features
 
@@ -81,7 +118,7 @@ Select the stopwatch to start a 25-minute session with or without a linked task.
 
 The default translucent window does not capture the desktop. It can appear in screenshots, recordings and remote sessions. Enabling **实时玻璃折射** (Live glass refraction) makes the app try to exclude both the window and the glass panel from Windows screen capture. If you see ghosting or the widget disappears in a remote session, turn refraction off. Wallpaper colors still work.
 
-The native effect uses Desktop Window Manager and hardware acceleration. If it is unavailable, the widget falls back to a single translucent window. Installers are currently available for Windows x64 only.
+The native Windows effect uses Desktop Window Manager and hardware acceleration. If it is unavailable, the widget falls back to a single translucent window.
 
 ## Development
 
@@ -108,6 +145,17 @@ npm test
 
 Regression tests cover window size and corners, data validation, date filters, pinning, legacy plan links, goal timelines, wallpaper colors, ghosting and icon sizes.
 
+### Build Android and run interoperability checks
+
+Use PowerShell 7 on Windows. Set `JAVA_HOME` to JDK 17, `ANDROID_HOME` to an Android SDK with Platform 36 and Build Tools 35.0.0, and `KOTLIN_LIB` to the Gradle 8.14.3 `lib` folder containing the Kotlin 2.0.21 compiler and standard library. Run `npm ci` first. The interoperability test needs a free local port 38421 and the `org.json:json:20240303` test JAR from Maven.
+
+```powershell
+pwsh -File android/build.ps1
+pwsh -File tests/mobile.ps1 -JsonJar 'C:\deps\json-20240303.jar'
+```
+
+The signed APK is written to `release/<version>/`. The first build creates a signing key and a password protected by the current Windows account under `%LOCALAPPDATA%\YingChengBuild`. Keep the original signing key for future updates and keep it out of source control.
+
 ### Build the Windows installer
 
 After editing `public/favicon.svg`, run `npm run icon` to regenerate the desktop and tray icons. Settings uses the monochrome `public/mark.svg` in the current theme color.
@@ -125,6 +173,7 @@ Electron, React 18, TypeScript, Vite, electron-store, [electron-liquid-glass](ht
 ## Project structure
 
 ```text
+android/             Native Kotlin app, home screen widgets and APK build script
 electron/
 ├─ main/             Windows, tray, notifications and data validation
 └─ preload/          Restricted bridge to the renderer
@@ -141,7 +190,7 @@ build/               Icons and packaging resources
 
 ## Privacy and storage
 
-- No registration is required. The app does not upload your plans or preferences.
+- No registration is required. Plans stay local until you pair devices or configure WebDAV. Paired devices exchange encrypted data over the LAN. WebDAV uploads plans to the configured directory. Preferences stay local.
 - The installed app uses `electron-store` to save data in `%APPDATA%\doeffectively\planner-data.json`. To make a backup, quit the app from the tray and copy that file.
 - The renderer runs in a sandbox with context isolation and no direct Node.js access. The main process validates plan data before saving it.
 - Wallpaper sampling reads local files. With live refraction enabled, the GPU processes desktop frames locally. The app does not upload them.
